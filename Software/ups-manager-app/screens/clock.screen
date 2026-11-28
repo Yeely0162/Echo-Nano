@@ -1,0 +1,10 @@
+# echo-screen 2
+screen clock
+rev 2
+w weekday centered_text 0 10 142 18 1 0 weekday_long - auto
+w date centered_text 0 30 142 14 1 1 date_long - muted auto
+w time digital_clock 0 50 142 100 1 2 clock_s - auto
+w face analog_clock 16 166 110 110 1 3 - - auto
+w rule divider 4 292 134 8 1 4 - - auto
+w source text 0 300 142 14 1 5 - SYSTEM/TIME muted
+w zone text 0 316 142 14 1 6 - RTC/LOCAL muted

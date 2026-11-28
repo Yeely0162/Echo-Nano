@@ -1,0 +1,12 @@
+# echo-screen 2
+screen calendar
+rev 2
+w header cal_header 0 0 112 34 1 0 calendar_month - auto
+w nav cal_nav 110 4 30 16 1 1 - - auto
+w weekdays cal_weekdays 4 34 134 12 1 2 - - auto
+w grid cal_grid 4 46 134 106 1 3 calendar_month - auto
+w selected cal_selected 4 154 134 16 1 4 calendar_selected_label - auto
+w rule divider 4 171 134 8 1 5 - - auto
+w agenda cal_agenda 4 180 134 216 1 6 calendar_agenda - auto
+w empty cal_empty 4 200 134 64 1 7 calendar_empty - auto
+w source text 0 402 142 14 1 8 - SCHEDULE/LOCAL muted auto

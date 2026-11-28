@@ -1,0 +1,18 @@
+[Unit]
+Description=Echo Nano battery ship-mode shutdown record
+Documentation=file:/usr/share/doc/echo-nano-display/README
+# Record the pending ship-mode action while /var is still writable.  The
+# actual BATFET write happens later in the systemd-shutdown hook, after the
+# filesystems are unmounted, where state writes cannot be persisted.
+DefaultDependencies=no
+After=local-fs.target
+Before=shutdown.target
+ConditionPathExists=/usr/lib/echo-nano/echobattery-helper
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/lib/echo-nano/echobattery-helper shutdown-record
+TimeoutStartSec=10
+
+[Install]
+WantedBy=poweroff.target halt.target

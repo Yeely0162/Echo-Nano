@@ -1,0 +1,24 @@
+/dts-v1/;
+/plugin/;
+
+/ {
+    compatible = "xunlong,orangepi-4-pro", "arm,sun60iw2p1";
+
+    fragment@0 {
+        target = <&spi3>;
+        __overlay__ {
+            #address-cells = <1>;
+            #size-cells = <0>;
+            status = "okay";
+
+            spidev@0 {
+                compatible = "rohm,dh2228fv";
+                reg = <0>;
+                spi-max-frequency = <16000000>;
+                spi-rx-bus-width = <1>;
+                spi-tx-bus-width = <1>;
+                status = "okay";
+            };
+        };
+    };
+};

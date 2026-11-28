@@ -1,0 +1,179 @@
+#!/bin/sh
+set -e
+getent group echo-nano-display >/dev/null || addgroup --system echo-nano-display
+getent passwd echonano >/dev/null || adduser --system --group --no-create-home --home /var/lib/echo-nano --shell /usr/sbin/nologin echonano
+if getent passwd orangepi >/dev/null; then adduser orangepi echo-nano-display >/dev/null 2>&1 || true; fi
+# The battery helper is the only program allowed to talk to the BQ27220 and
+# BQ25895.  It is setuid root but executable only by the display group, and
+# every command it accepts is fixed (no paths, no shell, no raw registers).
+if [ -x /usr/lib/echo-nano/echobattery-helper ]; then
+  chown root:echo-nano-display /usr/lib/echo-nano/echobattery-helper
+  chmod 4750 /usr/lib/echo-nano/echobattery-helper
+fi
+if [ -f /etc/echo-nano/battery.conf ]; then
+  chown root:echo-nano-display /etc/echo-nano/battery.conf
+  chmod 0640 /etc/echo-nano/battery.conf
+fi
+# The Log / Debug page reads the service's own journal through journalctl.
+# Debian grants read access to members of systemd-journal; do not widen the
+# journal file permissions themselves.
+if getent group systemd-journal >/dev/null; then
+  adduser echonano systemd-journal >/dev/null 2>&1 || true
+fi
+install -d -o echonano -g echo-nano-display -m 2775 /var/lib/echo-nano /var/lib/echo-nano/templates /var/lib/echo-nano/modules /var/lib/echo-nano/media /var/lib/echo-nano/screens
+if [ ! -e /var/lib/echo-nano/config.conf ]; then
+  cat > /var/lib/echo-nano/config.conf <<'EOF'
+active_template=system
+mode=lvgl
+renderer=lvgl
+enabled=yes
+carousel_seconds=0
+video_file=
+dark_mode=yes
+flip_vertical=yes
+rotation=180
+EOF
+fi
+chown echonano:echo-nano-display /var/lib/echo-nano/config.conf
+chmod 0664 /var/lib/echo-nano/config.conf
+# One-time migration to the LVGL renderer. An explicit `renderer=legacy`
+# (echodashctl legacy or select) is preserved. The marker makes this
+# idempotent and prevents later upgrades from overriding the user's choice.
+MODE_MARKER=/var/lib/echo-nano/.lvgl-default-v1
+if [ ! -e "$MODE_MARKER" ]; then
+  if [ -f /var/lib/echo-nano/config.conf ] && \
+     ! grep -q '^renderer=legacy' /var/lib/echo-nano/config.conf 2>/dev/null; then
+    if grep -q '^mode=template' /var/lib/echo-nano/config.conf; then
+      MODE_TMP=$(mktemp /var/lib/echo-nano/config.conf.XXXXXX)
+      sed 's/^mode=template$/mode=lvgl/' /var/lib/echo-nano/config.conf > "$MODE_TMP"
+      chown --reference=/var/lib/echo-nano/config.conf "$MODE_TMP" 2>/dev/null || true
+      chmod --reference=/var/lib/echo-nano/config.conf "$MODE_TMP" 2>/dev/null || true
+      mv "$MODE_TMP" /var/lib/echo-nano/config.conf
+    fi
+  fi
+  touch "$MODE_MARKER"
+  chown echonano:echo-nano-display "$MODE_MARKER"
+  chmod 0664 "$MODE_MARKER"
+fi
+touch /var/lib/echo-nano/imu.lock
+chown echonano:echo-nano-display /var/lib/echo-nano/imu.lock
+chmod 0664 /var/lib/echo-nano/imu.lock
+# A Caiyun token can live in weather.conf: keep it owner/group readable only.
+if [ -f /var/lib/echo-nano/weather.conf ]; then
+  chown echonano:echo-nano-display /var/lib/echo-nano/weather.conf
+  chmod 0640 /var/lib/echo-nano/weather.conf
+fi
+cp -n /usr/share/echo-nano/templates/*.layout /var/lib/echo-nano/templates/
+# Declarative screens: install new defaults but never replace a screen the
+# user designed in Studio. active.screen is seeded only when missing.
+cp -n /usr/share/echo-nano/screens/*.screen /var/lib/echo-nano/screens/ 2>/dev/null || true
+# Local Calendar/Todo samples: seeded only when the user has no file.
+cp -n /usr/share/echo-nano/examples/calendar.conf /var/lib/echo-nano/ 2>/dev/null || true
+cp -n /usr/share/echo-nano/examples/todo.conf /var/lib/echo-nano/ 2>/dev/null || true
+if [ ! -e /var/lib/echo-nano/screens/active.screen ] && \
+   [ -e /usr/share/echo-nano/screens/dashboard.screen ]; then
+  cp /usr/share/echo-nano/screens/dashboard.screen /var/lib/echo-nano/screens/active.screen
+fi
+LAYOUT_MARKER=/var/lib/echo-nano/.nv3007-layouts-142x428
+if [ ! -e "$LAYOUT_MARKER" ]; then
+  for name in system minimal imu stocks weather synology; do
+    source_layout="/usr/share/echo-nano/templates/$name.layout"
+    target_layout="/var/lib/echo-nano/templates/$name.layout"
+    if [ -f "$source_layout" ]; then
+      if [ -e "$target_layout" ]; then cp -a "$target_layout" "$target_layout.pre-nv3007-142x428"; fi
+      cp "$source_layout" "$target_layout"
+    fi
+  done
+  touch "$LAYOUT_MARKER"
+fi
+BATTERY_LAYOUT_MARKER=/var/lib/echo-nano/.battery-dashboard-v1
+if [ ! -e "$BATTERY_LAYOUT_MARKER" ]; then
+  if [ -e /var/lib/echo-nano/templates/system.layout ]; then
+    cp -a /var/lib/echo-nano/templates/system.layout /var/lib/echo-nano/templates/system.layout.pre-battery-dashboard
+  fi
+  cp /usr/share/echo-nano/templates/system.layout /var/lib/echo-nano/templates/system.layout
+  touch "$BATTERY_LAYOUT_MARKER"
+fi
+# The 0.8.1 power template had a 36-pixel clock card that clipped the 28-pixel
+# time value and overlapped the removed footer clock. Update only an unmodified
+# copy; a user-edited layout is left alone.
+POWER_LAYOUT_MARKER=/var/lib/echo-nano/.power-layout-v1
+POWER_LAYOUT=/var/lib/echo-nano/templates/power.layout
+POWER_OLD_HASH=6c4045c6fc086bbda4c4093fbd87c559f476634eb02716abf98c6a77cab2568e
+if [ ! -e "$POWER_LAYOUT_MARKER" ]; then
+  if [ -f "$POWER_LAYOUT" ] && \
+     [ "$(sha256sum "$POWER_LAYOUT" | awk '{print $1}')" = "$POWER_OLD_HASH" ]; then
+    cp -a "$POWER_LAYOUT" "$POWER_LAYOUT.pre-power-layout-v1"
+    cp /usr/share/echo-nano/templates/power.layout "$POWER_LAYOUT"
+  fi
+  touch "$POWER_LAYOUT_MARKER"
+  chown echonano:echo-nano-display "$POWER_LAYOUT_MARKER"
+  chmod 0664 "$POWER_LAYOUT_MARKER"
+fi
+chown -R echonano:echo-nano-display /var/lib/echo-nano
+chmod 2775 /var/lib/echo-nano /var/lib/echo-nano/templates /var/lib/echo-nano/modules /var/lib/echo-nano/media /var/lib/echo-nano/screens
+chmod 0664 /var/lib/echo-nano/templates/*.layout 2>/dev/null || true
+chmod 0664 /var/lib/echo-nano/screens/*.screen 2>/dev/null || true
+cat > /etc/udev/rules.d/70-echo-nano-display.rules <<'EOF'
+SUBSYSTEM=="spidev", GROUP="echo-nano-display", MODE="0660"
+KERNEL=="gpiochip*", GROUP="echo-nano-display", MODE="0660"
+# The MPU6500 sits on i2c-0; grant the dashboard service group read/write
+# access without adding the service account to the system-wide i2c group.
+SUBSYSTEM=="i2c-dev", KERNEL=="i2c-0", GROUP="echo-nano-display", MODE="0660"
+EOF
+udevadm control --reload-rules 2>/dev/null || true
+systemctl daemon-reload
+# Re-apply the persisted battery configuration on every boot.  The helper
+# verifies each write and skips the gauge entirely when it already holds the
+# configured values (see battery-gauge.state).
+systemctl enable echo-nano-battery-apply.service >/dev/null 2>&1 || true
+# Record that ship mode is armed before the filesystems go read-only.  The
+# unit only runs for poweroff/halt, never for reboot.
+systemctl enable echo-nano-battery-shutdown-record.service >/dev/null 2>&1 || true
+BOOT_ENV=
+for candidate in /boot/orangepiEnv.txt /boot/firmware/orangepiEnv.txt; do
+  if [ -f "$candidate" ]; then BOOT_ENV=$candidate; break; fi
+done
+BOOT_CONFIGURED=no
+if [ -n "$BOOT_ENV" ] && [ -r /proc/device-tree/compatible ] && \
+   tr '\000' '\n' < /proc/device-tree/compatible | grep -Eqi 'orangepi-4-pro|orangepi-zero3w'; then
+  BOOT_DIR=$(dirname "$BOOT_ENV")
+  OVERLAY_NAME=echo-nano-spi3-overlay
+  OVERLAY_DIR="$BOOT_DIR/overlay-user"
+  if install -d "$OVERLAY_DIR" && install -m 0644 "/usr/share/echo-nano/dts/$OVERLAY_NAME.dtbo" "$OVERLAY_DIR/$OVERLAY_NAME.dtbo"; then
+    BACKUP="$BOOT_ENV.echo-nano.bak"
+    if [ -e "$BACKUP" ] || cp -a "$BOOT_ENV" "$BACKUP"; then
+      TMP="$BOOT_ENV.echo-nano.tmp"
+      if awk -v overlay="$OVERLAY_NAME" '
+        BEGIN { found=0 }
+        /^user_overlays=/ {
+          value=substr($0,15); present=0
+          n=split(value, parts, /[[:space:]]+/)
+          for (i=1; i<=n; i++) if (parts[i] == overlay) present=1
+          if (!present) value=(value == "" ? overlay : value " " overlay)
+          print "user_overlays=" value; found=1; next
+        }
+        { print }
+        END { if (!found) print "user_overlays=" overlay }
+      ' "$BOOT_ENV" > "$TMP"; then
+        chmod --reference="$BOOT_ENV" "$TMP" 2>/dev/null || chmod 0644 "$TMP"
+        chown --reference="$BOOT_ENV" "$TMP" 2>/dev/null || true
+        if mv "$TMP" "$BOOT_ENV"; then
+          systemctl enable echo-nano-display.service >/dev/null 2>&1 || true
+          BOOT_CONFIGURED=yes
+        fi
+      fi
+      rm -f "$TMP"
+    fi
+  fi
+fi
+if [ "$BOOT_CONFIGURED" = yes ]; then
+  echo "SPI3 overlay installed and added to $BOOT_ENV (backup: $BOOT_ENV.echo-nano.bak). Reboot to activate the screen, then check echodashctl status and journalctl -u echo-nano-display."
+else
+  echo "echo-nano-display installed. SPI3 was not added to the boot configuration. See /usr/share/echo-nano/dts/README.md and apply the overlay using this image's user_overlays setup, then enable the service."
+fi
+# Debian-style restart on upgrade: leave a stopped service stopped.
+if systemctl is-active --quiet echo-nano-display.service; then
+  systemctl restart echo-nano-display.service || true
+fi
+exit 0

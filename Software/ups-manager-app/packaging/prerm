@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ]; then
+  systemctl stop echo-nano-display.service 2>/dev/null || true
+  systemctl disable echo-nano-display.service 2>/dev/null || true
+  systemctl disable echo-nano-battery-apply.service 2>/dev/null || true
+  systemctl disable echo-nano-battery-shutdown-record.service 2>/dev/null || true
+fi
+exit 0

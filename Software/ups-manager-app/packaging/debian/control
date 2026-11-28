@@ -1,0 +1,13 @@
+Package: echo-nano-display
+Version: 0.9.7-1
+Architecture: arm64
+Section: utils
+Priority: optional
+Maintainer: Echo Nano Project <local@echo-nano.invalid>
+Depends: libc6 (>= 2.31), libgtk-4-1, systemd
+Recommends: ffmpeg
+Description: Echo Nano SPI dashboard and graphical widget studio
+ Native Linux service with LVGL and legacy renderers, MPU6500 IMU support,
+ dark mode and RGB panel diagnostic, plus a GTK4 desktop editor for the
+ 142x428 NV3007 SPI screen. Includes draggable widget layouts, system
+ metrics, carousel, TE synchronization and video.

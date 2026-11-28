@@ -1,0 +1,19 @@
+# echo-screen 2
+screen weather
+rev 4
+w place text 0 2 96 14 1 0 weather_place - auto
+w state status 98 0 44 16 1 1 weather_state - auto
+w icon weather_icon 45 14 52 52 1 2 weather_skycon - auto
+w hero temp_hero 0 64 142 56 1 3 weather_temp_hero - auto
+w feels feels_like 0 120 142 12 1 4 weather_feels - auto
+w rule divider 4 136 134 8 1 5 - - auto
+w hum weather_card 4 142 65 48 1 6 weather_humidity HUMIDITY auto
+w pop weather_card 73 142 65 48 1 7 weather_pop RAIN auto
+w wind weather_card 4 194 65 48 1 8 weather_wind WIND auto
+w uv weather_card 73 194 65 48 1 9 weather_uv UV auto
+w range text 0 246 142 14 1 10 weather_highlow - auto
+w updated text 0 260 142 12 1 11 weather_updated - muted auto
+w forecast forecast 4 278 134 72 1 12 weather_forecast - auto
+w status weather_status 0 354 142 16 1 13 weather_status - auto
+w rule2 divider 4 374 134 8 1 14 - - auto
+w credit text 0 382 142 14 1 15 weather_credit - muted auto

@@ -1,0 +1,7 @@
+{
+  "uuid": "small-screen-ui-enhancement@orangepi.local",
+  "name": "Small Screen UI Enhancement",
+  "description": "Compact 4x2 app grid with proportional icons and a fitted on-screen keyboard for the LG Wing small screen. User-level, reversible, and it never touches the system display scale.",
+  "shell-version": ["48"],
+  "version": 1
+}

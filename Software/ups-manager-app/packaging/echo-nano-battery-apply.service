@@ -1,0 +1,22 @@
+[Unit]
+Description=Echo Nano battery configuration restore (BQ25895 / BQ27220)
+Documentation=file:/usr/share/doc/echo-nano-display/README
+# Wait for the i2c adapter and the two chip drivers to appear before the
+# helper tries to touch them.  udev-settle is enough on this board and keeps
+# the sequencing deterministic for the apply-then-readback path.
+After=local-fs.target systemd-udev-settle.service
+Wants=systemd-udev-settle.service
+ConditionPathExists=/usr/lib/echo-nano/echobattery-helper
+ConditionPathExists=/dev/i2c-0
+
+[Service]
+Type=oneshot
+# The helper verifies every write by reading it back and rolls the charger
+# registers back on a mismatch.  A missing or unresponsive chip is reported
+# but must not make the boot transaction fail: the UI can re-apply later.
+ExecStart=-/usr/lib/echo-nano/echobattery-helper apply
+RemainAfterExit=yes
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target

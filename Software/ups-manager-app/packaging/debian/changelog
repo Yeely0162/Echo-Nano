@@ -1,0 +1,843 @@
+echo-nano-display (0.9.7-1) unstable; urgency=medium
+
+  * IMU STALE fix: `imu_provider.c` used `strtod()` for the IIO scale and
+    offset attributes without including <stdlib.h>.  The implicit int
+    declaration made every parsed scale garbage, so accel/gyro/temperature
+    failed validation, the Madgwick pose never initialised, and the IMU page
+    reported STALE while the provider said "ready".  Added the header; the
+    provider now parses the real scales (accel 0.000598, gyro 0.001064724,
+    temp 2.995178/7011) and pose is valid.
+  * IMU page redesigned for 142x428: 128 px artificial horizon with sky,
+    ground, pitch ladder, roll ticks and reticle; a compact header with
+    model/rate/age; ROLL/PITCH/YAW REL row; side-by-side GYRO and ACCEL
+    cards; temperature/rate/calibration/age status; footer marks the yaw as
+    gyro-derived relative heading.
+  * IMU page refresh is 200 ms (5 Hz); all other pages keep 300 ms.
+  * `imu.state` now records pose validity, temperature, accel, roll/pitch/yaw;
+    the snapshot logs state transitions once instead of spamming the journal.
+  * `echodashctl imu status` names the IIO backend when present.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Sat, 28 Nov 2026 00:15:00 +0800
+
+echo-nano-display (0.9.6-1) unstable; urgency=medium
+
+  * Weather page moves to Open-Meteo (no API key, no registration):
+    one request returns current temperature, apparent temperature,
+    humidity, wind speed/direction, precipitation, pressure, UV and a
+    four-day forecast with daily max/min and precipitation probability.
+    The provider ignores the old Caiyun token and GCJ-02 setting; WGS-84 is
+    sent.  Refresh is 15-30 minutes, the last good reading is kept and shown
+    as STALE, and no request is made while the page is not visible.
+  * Weather screen redesigned for 142x428: icon + 48 px temperature hero,
+    condition and place, feels-like, four compact metric cards with bars,
+    today's high/low row, four-day strip, live/stale status and an
+    Open-Meteo credit.
+  * IMU provider prefers the kernel IIO device (`/sys/bus/iio/devices/
+    iio:deviceN`, name mpu6500) when present and falls back to the
+    userspace i2c-dev driver on images without it.  Sampling follows the
+    IIO sampling_frequency (50 Hz on this image), the UI still updates at
+    about 3.3 Hz, and the existing calibration file is applied when present.
+  * IMU screen redesigned: large artificial horizon, attitude row, separate
+    gyro/accelerometer rows, temperature/rate/calibration/age status, and a
+    model/rate header.  Clock screen redesigned: weekday and date at the
+    top, one large HH:MM line with seconds, a compact analog face and a
+    source footer.
+  * The UI still updates only existing labels; no page is rebuilt per
+    second, no timer is added per page, and page switching keeps the RSS
+    flat.  Dashboard, calendar, battery, network, todo, settings and the
+    Studio layout/editor are untouched.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Fri, 27 Nov 2026 23:10:00 +0800
+
+echo-nano-display (0.9.5-1) unstable; urgency=medium
+
+  * Studio global UI restored to the pre-0.9.4 type scale and proportions:
+    title 24 px, body 12-13 px, SOC 44 px, original card sizes and the
+    1280x840 window with no monitor-clamping hook.
+  * Battery page rebuilt on that scale, not patched on the experimental
+    layout: overview (pack drawing, SOC, status, voltage, current,
+    temperature, health, capacity line), a full-width energy flow, and a
+    management grid of Battery gauge / Charger / Calibration / Capacity
+    learning / Shutdown & BATFET with Advanced collapsed.
+  * The gauge read-back (FCC, remaining, cycles, health) now sits with the
+    gauge settings; statistics tiles and the oversized hero are gone.
+  * Form controls keep a fixed width so no page can be stretched past the
+    window; this is a Battery-page rule only.
+  * Battery data path unchanged: BQ27220/BQ25895 telemetry, the voltage
+    cross-check, the seal fix and the ship-mode verification are kept.
+  * Build: Studio honours CC/SYSROOT like the rest of the tree, so the
+    package can be cross-compiled on the 16 GB host instead of on the
+    board.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Thu, 27 Nov 2026 21:10:00 +0800
+
+echo-nano-display (0.9.4-2) unstable; urgency=medium
+
+  * Battery state of charge is sanity-checked against the cell voltage.  A
+    BQ27220 that restores a stale RemainingCapacity after a pack-side power
+    interruption reports a low SOC while the cell is full.  At |I| <= 300 mA
+    the helper now derives a second SOC from the relaxed Li-ion curve and,
+    when the two disagree by 15 points or more, the page shows the
+    voltage-derived value and says so; the raw gauge figure stays visible in
+    Advanced information.  Nothing is written to the chip and no value is
+    invented: the estimate is labelled with its source.
+  * The helper reports soc_gauge, soc_ocv and soc_use_ocv alongside soc.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Thu, 27 Nov 2026 20:40:00 +0800
+
+echo-nano-display (0.9.4-1) unstable; urgency=medium
+
+  * Battery telemetry tells the truth: `present` is read from the attribute
+    instead of inferred from the file existing, and time-to-empty /
+    time-to-full are no longer estimated from one instantaneous current
+    reading (the gauge's own 0x16 / 0x18 values are used, otherwise "--").
+  * The battery helper now refuses a mutating command when the I2C lock is
+    held by another process; previously the lock timeout was ignored and two
+    writers could interleave unseal / CONFIG UPDATE.
+  * Ship mode verifies the result: after the BATFET write the driver's
+    batfet_ship_mode attribute is read back, so "written" is no longer
+    reported as "BATFET disabled".  The shutdown hook no longer aborts when
+    /dev/i2c-0 is gone but the sysfs BATFET interface is still present.
+  * Charger telemetry reports REG03 SYS_MIN (3.0-3.7 V), which bounds how
+    far the pack can be discharged before VSYS sags.
+  * Default pack configuration corrected to 2300 mAh / 3.6 V (was
+    3000 mAh / 3.7 V), matching the installed cell.
+  * Battery page redesigned: full-width hero with the pack drawing, SOC,
+    status pill and the four measured quantities; the power flow is a
+    full-width Sankey; statistics are a tile strip; configuration is
+    grouped as Charging, Battery gauge, Calibration, Capacity learning and
+    Shutdown & BATFET, with advanced detail collapsed.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Thu, 27 Nov 2026 15:30:00 +0800
+
+echo-nano-display (0.9.3-2) unstable; urgency=medium
+
+  * Power flow redrawn as a Sankey, after the IMG_1247 reference: one solid
+    rounded input stream splits into a green battery branch and a blue
+    system branch, and the dashed/dotted lines are gone.  Branch width
+    follows the measured battery power; the system branch stays fixed
+    because the BQ25895 exposes no SYS current.
+  * Flow endpoints are now translucent tinted chips carrying the role,
+    the figure and a note, matching the reference's coloured chips rather
+    than the previous boxed nodes.
+
+ -- Echo Nano <echo@localhost>  Thu, 12 Nov 2026 05:55:00 -0800
+
+echo-nano-display (0.9.3-1) unstable; urgency=medium
+
+  * Studio visual redesign after the IMG_1247 reference: warm graphite in
+    dark mode and warm paper in light mode, one amber accent, sentence-case
+    section labels set in the mono face, and 600-weight headings.
+  * Battery page: one continuous rounded sheet with 16 px cards, mono figures
+    for the state of charge, no glow and no looping dash animation in the
+    power-flow diagram, and a quieter battery cell.  Flow colours keep their
+    meaning: teal input, green charge, blue charger, purple system load.
+  * Shell, Screen, Battery and Settings pages share the new theme; the
+    142x428 LVGL device pages are unchanged.
+
+ -- Echo Nano <echo@localhost>  Thu, 12 Nov 2026 05:10:00 -0800
+
+echo-nano-display (0.9.2-2) unstable; urgency=medium
+
+  * Calendar page rebuilt as a month view: header with month/year, month
+    navigation, weekday row, seven-column grid with today outline, selected
+    accent circle, event dots and dimmed out-of-month days; selected-date
+    label, agenda timeline, event items and a compact empty state.  Every
+    element is an ordinary Studio widget (cal_header, cal_nav, cal_weekdays,
+    cal_grid, cal_date_cell, cal_selected, cal_agenda, cal_event, cal_empty).
+  * Calendar month/date state (calendar.view) with
+    `echodashctl calendar status|view YYYY-MM|select DAY|reset`; Studio
+    double-click on header/nav/grid drives the same state.  Existing calendar
+    items and their file format are unchanged.
+  * Weather provider switched to Caiyun v2.6 free-tier realtime and daily
+    endpoints.  The token is stored 0640 and passed to curl on stdin
+    (`--config -`), never on a command line, never logged, never written into
+    page documents; `weather status` reports only configured/missing.
+    GCJ-02 inside mainland China, WGS-84 elsewhere, manual fallback, last
+    good data kept, LIVE/STALE/ERROR/UNCONFIGURED states.
+  * Weather page rebuilt: 64 px condition icon, large temperature hero,
+    feels-like line, humidity/wind/pressure/rain cards, UV card, four-day
+    forecast, location/last-update/state footer and "Weather data by Caiyun".
+    Unconfigured shows NO KEY instead of placeholder readings.
+  * Clock strings are recomputed from the wall clock on every snapshot and
+    the sampler tick is aligned to the second boundary, so the seconds no
+    longer jump by two or three.
+  * IMU page UI updates at 300 ms (~3.3 Hz); sampling stays in the provider
+    thread, yaw remains relative, page updates stop on leave.
+  * Studio: Settings WEATHER section (masked token with show/hide, Save via
+    stdin, Test connection off the UI thread, Clear, API state, location,
+    last successful update).  Clock/IMU/Weather/Calendar previews use the new
+    fields.
+
+ -- Echo Nano <echo@localhost>  Fri, 06 Nov 2026 21:40:00 -0800
+
+echo-nano-display (0.9.1-3) unstable; urgency=medium
+
+  * PAGES: the Clock, Weather, Todo, Calendar and IMU entries are now the
+    redesigned templates.  A page that still matches the previous built-in
+    template is upgraded in place (with a .pre-template-v2 backup); pages the
+    user has edited are left untouched.
+  * Canvas: components may be moved or resized past the 142x428 panel edge.
+    The panel simply clips the outside part; the red OUT OF BOUNDS warning,
+    clamping and the error-dock pop-up are gone.
+  * Canvas: middle-drag pans the view, double-click on the empty background
+    (or Ctrl+0) resets zoom and pan, and stray wheel events no longer zoom
+    while a component is being dragged.
+  * Studio status messages are ellipsized so a long message can no longer
+    change the window's minimum width and shift the centred panel sideways.
+
+ -- Echo Nano <echo@localhost>  Wed, 05 Nov 2026 22:10:00 +0800
+
+echo-nano-display (0.9.0-2) unstable; urgency=medium
+
+  * PAGE LIBRARY removed.  PAGES is the only page manager: Dashboard,
+    Weather, Clock, Calendar, Todo and IMU are ordinary Screen v2 documents
+    in the user's screen directory, edited with the same canvas, Widgets,
+    Inspector and Save flow as the Dashboard.
+  * Missing built-in pages are seeded once as editable .screen documents;
+    an existing page is never overwritten.
+  * Editing is local-only.  The 700 ms live save+apply, the save-on-page-
+    switch and the save-on-quit are gone; only the Save button (or Ctrl+S)
+    saves and confirms through the display daemon.
+  * Settings "Default page" now lists the editable page documents instead of
+    built-in C pages.
+
+ -- Echo Nano <echo@localhost>  Wed, 05 Nov 2026 16:20:00 +0800
+
+echo-nano-display (0.8.43-1) unstable; urgency=medium
+
+  * Weather presentation: the page now opens with a hero block — a large
+    weather icon drawn from LVGL primitives, the temperature at 48 px, the
+    WMO condition and the place — instead of the previous small temperature
+    line.  Clear, partly cloudy, cloudy, rain, snow, fog and thunderstorm
+    conditions each get their own icon; an invalid reading shows the same
+    icon muted and the offline text.
+  * New Screen v2 widget type "weather" so the declarative Weather page and
+    Studio share the same hero block.  Its binding defaults to weather_temp
+    and precision/unit (°C/°F) apply to the large reading.
+  * Status widgets bound to weather_state now colour LIVE/STALE/ERROR with
+    the same ok/warn/error tokens as the built-in page.
+  * screens/weather.screen rebuilt around the hero block with Humidity,
+    Wind and Updated metric rows.
+
+ -- Echo Nano <echo@localhost>  Wed, 05 Nov 2026 10:20:00 +0800
+
+echo-nano-display (0.8.42-1) unstable; urgency=medium
+
+  * Studio Inspector: the data-configuration rebuild now skips the exact
+    widget that emitted the change as well as any focused entry.  The
+    focus-only guard from 0.8.41 was not sufficient in the XWayland session:
+    typing "30" into Warn still stored 3 (the trailing character was lost
+    when the entry was rewritten from the model).  Warn, Error and Offline
+    now keep the full value while it is typed.
+
+ -- Echo Nano <echo@localhost>  Thu, 05 Nov 2026 00:40:00 +0800
+
+echo-nano-display (0.8.41-1) unstable; urgency=medium
+
+  * Studio Inspector: data-configuration text fields (Unit, Warn at, Error at,
+    Offline) no longer rewrite the entry that is being typed in.  The model
+    refresh used to move the cursor to the start on every keystroke, so
+    multi-character values were stored reversed ("30" became "03" and
+    "no-temp" became "pmet-on").  Focused entries are now left alone; the
+    value is normalised when the Inspector is rebuilt.
+
+ -- Echo Nano <echo@localhost>  Wed, 04 Nov 2026 23:55:00 +0800
+
+echo-nano-display (0.8.40-1) unstable; urgency=medium
+
+  * Screen v2 data bindings for the Weather and Network providers
+    (weather_temp, weather_place, weather_desc, weather_hum, weather_wind,
+    weather_updated, weather_state, net_state, net_if, net_ssid, net_ip,
+    net_gw, net_dns, net_rx, net_tx). Weather temperature supports precision,
+    unit conversion and thresholds like the other numeric bindings.
+  * Studio and the built-in page preview now carry representative network
+    and weather readings, so Weather previews show LIVE data instead of a
+    permanent ERROR caused by an empty sample snapshot.
+  * Network page captions shortened so Interface/Gateway/Uptime are not
+    clipped in the 142 px panel.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 09:05:00 +0800
+
+echo-nano-display (0.8.39-1) unstable; urgency=medium
+
+  * Phase 2-E4 Inspector and canvas: per-widget data source, binding,
+    refresh interval, precision, unit conversion, warn/error thresholds,
+    stale age and offline text rendered by the shared LVGL screen renderer.
+  * Studio multi-selection, copy/paste/delete, arrow nudge, undo/redo,
+    wheel/Ctrl/Alt zoom, Ctrl+0 reset, grid and alignment guides, and an
+    out-of-bounds warning; zoom stays preview-only and stored widget
+    coordinates remain in the native 142x428 space.
+  * Remove a duplicated caption label created for Metric/Segbar widgets.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 08:30:00 +0800
+
+echo-nano-display (0.8.38-1) unstable; urgency=medium
+
+  * Palette purpose labels wrap to two lines so the full one-line purpose
+    stays readable in the two-column component list.
+
+ -- Echo Nano <dev@echo-nano.local>  Thu, 05 Nov 2026 00:05:00 +0800
+
+echo-nano-display (0.8.37-1) unstable; urgency=medium
+
+  * Phase 2-E3 component palette: entries show icon, name and a visible
+    one-line purpose, grouped Base / Data / Sensor / Advanced by the widget
+    registry.
+  * Palette entries can be dragged onto the canvas and are placed centred
+    on the pointer, clamped inside 142x428; clicking still adds at 8,8.
+  * My Widgets remain versioned text files with no UI pointers; the list
+    shows the stored version and insert assigns a fresh id.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 23:59:00 +0800
+
+echo-nano-display (0.8.36-1) unstable; urgency=medium
+
+  * Local settings now cover the full Phase 2-E list: weather refresh
+    interval, default page, 12/24-hour time, date order, metric/imperial
+    units, theme and rotation.  settings.conf is written only through
+    echodashctl, read by the sampler and weather provider, and shown on the
+    device Settings page.
+  * The Weather page keeps Open-Meteo; the provider converts to °F/mph only
+    for display and schedules its next fetch from the configured interval.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 23:45:00 +0800
+
+echo-nano-display (0.8.35-1) unstable; urgency=medium
+
+  * The PAGE LIBRARY opens on the page the panel is actually showing, read
+    from the daemon status, so preview and device cannot silently disagree.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 22:55:00 +0800
+
+echo-nano-display (0.8.34-1) unstable; urgency=medium
+
+  * Fix a Studio crash when the PAGE LIBRARY drop-down is used: GtkStringList
+    needs a NULL-terminated name vector, so opening the list read past the
+    array and passed invalid UTF-8 to Pango.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 22:35:00 +0800
+
+echo-nano-display (0.8.33-1) unstable; urgency=medium
+
+  * Studio gains a PAGE LIBRARY for the built-in C pages.  Preview renders
+    the selected page with the same LVGL page code as the panel (shipped as
+    /usr/lib/echo-nano/echo-nano-preview); Show on device selects the page
+    through echodashctl and reports the result.  The page selection is
+    stored in config.conf, so save and device sync use the existing path.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 22:05:00 +0800
+
+echo-nano-display (0.8.32-1) unstable; urgency=medium
+
+  * The sample diagnostics command now prints the local Calendar and Todo
+    model and the real journal window, so the E2 page data can be checked
+    headlessly on the device.  The page command help lists every registered
+    page.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 21:40:00 +0800
+
+echo-nano-display (0.8.31-1) unstable; urgency=medium
+
+  * Phase 2-E2 page library.  Calendar, Todo and Log / Debug join the
+    existing pages, each with its own layout and explicit no-data, stale,
+    malformed and missing-source states.  Calendar and Todo read local
+    files under /var/lib/echo-nano and never claim an online service.
+    Log / Debug reads the service's own journal window and counters; it
+    reports missing journal access instead of showing sample text.  The
+    daemon is added to systemd-journal so journalctl works for the service
+    account.  Sample local data is seeded only when the user has no file.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 21:20:00 +0800
+
+echo-nano-display (0.8.30-1) unstable; urgency=medium
+
+  * Studio preview stays upright at every panel angle.  Rotation now only
+    flips the physical NV3007 panel; the canvas, hit testing and handles are
+    no longer rotated, so editing coordinates always match what is stored.
+
+ -- Echo Nano <dev@echo-nano.local>  Thu, 05 Nov 2026 00:25:00 +0800
+
+echo-nano-display (0.8.29-1) unstable; urgency=medium
+
+  * Rotation state now records the angle the panel actually accepted
+    separately from the angle a caller requested.  A refused request keeps
+    "rotation" at the last accepted angle and reports the refused angle in
+    "requested", so a Studio restart can no longer read a rejected angle
+    as the current panel orientation.
+
+ -- Echo Nano <dev@echo-nano.local>  Thu, 05 Nov 2026 00:10:00 +0800
+
+echo-nano-display (0.8.28-1) unstable; urgency=medium
+
+  * Fix a rotation request race found by the 30-switch soak test: the
+    request marker is now published with rename(), so the daemon can no
+    longer read the file between truncation and write and discard the
+    request.  A marker that stays malformed is discarded after five
+    seconds rather than being unlinked on first read.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 23:59:00 +0800
+
+echo-nano-display (0.8.27-1) unstable; urgency=medium
+
+  * Phase 2-E1 failure handling: a refused rotation (display switched off or
+    a failed panel re-initialisation) no longer stays in the stored config;
+    the daemon restores the last angle the panel accepted before reporting
+    the error.
+  * Studio sends a silent best-effort request for the previous angle after
+    a failed rotation, while keeping the visible state "Sync Failed" until
+    a real confirmation arrives.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 23:45:00 +0800
+
+echo-nano-display (0.8.26-1) unstable; urgency=medium
+
+  * Phase 2-E1: the Studio rotation control is now a real device action.
+    It shows the confirmed panel angle, keeps a rotate glyph, flips the
+    preview immediately and submits the angle through the existing
+    echodashctl rotate path.  "Synced" is shown only after the daemon
+    reports a completed frame at that angle; a refusal or timeout restores
+    the previous angle and reports the reason.
+  * The daemon records the angle it has actually drawn in
+    /var/lib/echo-nano/rotation.state, and accepts a rotation.request
+    marker so the same angle can be re-confirmed.  echodashctl grows
+    "rotate status" (machine-readable) and "rotate 0|180" now waits for
+    the panel confirmation instead of returning after a config write.
+  * Studio reads the panel angle back on startup, so a daemon or Studio
+    restart no longer returns the preview to 0 degrees.
+  * The toolbar save action is the floppy glyph plus the word "Save",
+    and the page state reads "Saved" / "Unsaved changes" next to the
+    independent device sync state.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 23:30:00 +0800
+
+echo-nano-display (0.8.25-1) unstable; urgency=medium
+
+  * Phase 2-D5 cleanup (audited, no user data touched): removed the unused
+    echo_net_provider_refresh()/echo_weather_provider_refresh() APIs, the
+    net refresh flag, EchoNetInfo.error and EchoWeatherInfo.configured,
+    which nothing read. Network provider header now notes the
+    NetworkManager link-quality fallback.
+  * Final package of the Studio 2.0 phases; behaviour unchanged from
+    0.8.24-1.
+
+ -- Echo Nano <dev@echo-nano.local>  Tue, 04 Nov 2026 22:05:00 +0800
+
+echo-nano-display (0.8.24-1) unstable; urgency=medium
+
+  * Studio Settings: after "Refresh now" and "Save location" the WEATHER
+    section polls the daemon for a few seconds and updates the status line
+    with the applied reading. Previously it re-read after 200 ms and kept
+    showing the previous update time.
+
+ -- Echo Nano <dev@echo-nano.local>  Tue, 04 Nov 2026 21:55:00 +0800
+
+echo-nano-display (0.8.23-1) unstable; urgency=medium
+
+  * Weather provider: one retry for the location and weather requests
+    before reporting STALE/ERROR, so a single timeout on a slow link does
+    not leave the page stale for ten minutes.
+  * Weather status now always reports the configured mode (manual/auto).
+    Previously a failed refresh kept the old mode, so switching back to
+    automatic could still show mode=manual.
+  * A failed automatic location lookup keeps the last resolved place name
+    instead of blanking it.
+
+ -- Echo Nano <dev@echo-nano.local>  Tue, 04 Nov 2026 21:50:00 +0800
+
+echo-nano-display (0.8.22-1) unstable; urgency=medium
+
+  * Phase 2-D4 diagnostics: weather provider logs the full temperature
+    (it printed only the first digit), the first weather refresh starts
+    half a second earlier so `echodashctl sample` shows real values, and
+    the network provider takes a second sample after one second so RX/TX
+    rates are populated immediately instead of showing "--" for 5 s.
+  * `echodashctl sample` prints the NetworkManager signal percentage when
+    available (the page already preferred it over the absent dBm value).
+
+ -- Echo Nano <dev@echo-nano.local>  Tue, 04 Nov 2026 21:40:00 +0800
+
+echo-nano-display (0.8.21-1) unstable; urgency=medium
+
+  * Network page: read the active link quality from NetworkManager when the
+    kernel has no /proc/net/wireless (this image builds without wireless
+    extensions). The page now shows the real 0-100 % quality next to the
+    SSID instead of "n/a".
+
+ -- Echo Nano <dev@echo-nano.local>  Thu, 05 Nov 2026 00:05:00 +0800
+
+echo-nano-display (0.8.20-1) unstable; urgency=medium
+
+  * Phase 2-D4: device pages and local settings.
+  * Network page: real Linux data — default-route interface, SSID from
+    NetworkManager, IPv4 address, gateway, resolvers, /proc/net/wireless
+    signal, kernel RX/TX rates and daemon-observed link uptime. No route
+    means a real Disconnected state, not stale values.
+  * Weather page: Open-Meteo readings (no API key, therefore no key stored),
+    automatic location from ipinfo.io or manual coordinates through
+    `echodashctl weather auto|set LAT LON [PLACE]`. Errors and stale data are
+    labelled with the reason; no placeholder weather is shown. The provider
+    publishes /var/lib/echo-nano/weather.state for the CLI and Studio.
+  * Clock page: large HH:MM in Montserrat 48, separate seconds, date and
+    weekday. Updates only change label text; the page is never rebuilt per
+    second.
+  * Settings page reorganised into GENERAL / DISPLAY / LOCATION / WEATHER /
+    SYSTEM / ABOUT with local values only.
+  * Studio Settings uses the same six sections, offers automatic or manual
+    weather coordinates and saves them through echodashctl.
+  * The unused DASH/APPS/SETUP bottom bar component is removed. The
+    attitude card now states that YREL is relative yaw.
+  * Dashboard SYSTEM meter keeps segmented CPU/RAM bars with the
+    0-74 / 75-89 / 90-100 % colour thresholds.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 23:59:00 +0800
+
+echo-nano-display (0.8.19-1) unstable; urgency=medium
+
+  * Section headings request one unwrapped line. A wrapping label reports
+    only its longest word as minimum width, which stacked "MY WIDGETS",
+    "CODE PAGES" and "ADD COMPONENT" onto two lines in the side panel.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 23:40:00 +0800
+
+echo-nano-display (0.8.18-1) unstable; urgency=medium
+
+  * Side-panel headings no longer ellipsize (an ellipsized label reports a
+    near-zero minimum width, which is why "PAGES" collapsed to "PAG…");
+    "CODE PAGES · READ ONLY" is now "CODE PAGES" with a read-only tooltip.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 23:30:00 +0800
+
+echo-nano-display (0.8.17-1) unstable; urgency=medium
+
+  * Side panel widened to 280 px (the horizontal paned position is set
+    explicitly, so the earlier 264 px request had no effect). PAGES and
+    MY WIDGETS now keep their full headings beside the action buttons.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 23:20:00 +0800
+
+echo-nano-display (0.8.16-1) unstable; urgency=medium
+
+  * Layout polish from the first on-device screenshot: the side panel is
+    264 px wide so PAGES / MY WIDGETS / ADD COMPONENT headings and the page
+    action buttons fit on one line, and only side-panel headings ellipsize
+    (the dock header keeps its full text). Battery and Modules in the rail
+    show "Soon" under their labels.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 23:10:00 +0800
+
+echo-nano-display (0.8.15-1) unstable; urgency=medium
+
+  * Side panel: Pages, Components, My Widgets, read-only code pages and the
+    add-component palette now live in one scrolling panel. On a small
+    window the component list keeps six rows instead of being squeezed to
+    two, and section headings ellipsize rather than wrapping.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 22:55:00 +0800
+
+echo-nano-display (0.8.14-1) unstable; urgency=medium
+
+  * My Widgets gets an explicit Insert button beside Save, and its list is
+    single-select, so a stored widget can be inserted without relying on a
+    double click. The dock toggle's tooltip now follows a problem-driven
+    expansion instead of continuing to say "Expand".
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 22:45:00 +0800
+
+echo-nano-display (0.8.13-1) unstable; urgency=medium
+
+  * Phase 2-D2/D3: widget registry, grouped palette, My Widgets, dock/canvas
+    polish.
+  * A single screen_registry table now describes every declarative widget
+    type (serialized name, category, icon, description, default size,
+    default caption/binding, Inspector fields). Studio builds its palette
+    grouped by Base/Data/Decoration from it, inserts with its default sizes
+    and shows exactly the Inspector fields the shared renderer reads.
+  * New decoration types Divider, Spacer and Frame, rendered by the shared
+    LVGL renderer on the device and in the preview.
+  * My Widgets: save the selected component under
+    ~/.config/echo-nano/studio/widgets and insert it later with a new id.
+    Each save increments the stored version; built-in type names are
+    reserved and corrupted files are never silently replaced.
+  * The bottom Console/Problems/Resources dock is collapsed by default and
+    opens on a real problem. The canvas draws the panel outline and a
+    dashed safe-area guide. The Inspector is grouped CONTENT / GEOMETRY /
+    STYLE / DATA / LAYER.
+  * Unit tests: screen_registry_test and studio_widgets_test.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 22:20:00 +0800
+
+echo-nano-display (0.8.12-1) unstable; urgency=medium
+
+  * Fix the false "Daemon incompatible" state at Studio startup.
+  * The protocol probe read the format version from offset 4 of "FORMAT="
+    instead of offset 7, so a perfectly healthy daemon was reported as
+    format 0 and Studio sat in "Daemon incompatible" until the first
+    successful apply. The value is now parsed correctly, so a fresh
+    Studio shows "Connected" as soon as the handshake succeeds.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 21:45:00 +0800
+
+echo-nano-display (0.8.11-1) unstable; urgency=medium
+
+  * Phase 2-D1: diagnostics for the startup daemon probe.
+  * When the handshake fails, Studio now records the exact probe output in
+    the Console and on stderr, so an incompatibility can be traced to the
+    command result instead of a bare "Daemon incompatible" label.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 21:35:00 +0800
+
+echo-nano-display (0.8.10-1) unstable; urgency=medium
+
+  * Phase 2-D1 follow-up: activation diagnostics and focus request.
+  * A second launch now logs on stderr when the primary instance receives
+    the activation request, so "one window, raised" can be verified from
+    the real process rather than inferred. The window is unminimised and
+    presented on every activation.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 21:20:00 +0800
+
+echo-nano-display (0.8.9-1) unstable; urgency=medium
+
+  * Phase 2-D1 follow-up: single-instance hardening.
+  * Studio no longer registers the application by hand and returns early:
+    g_application_run owns the primary/secondary decision, so a second
+    launch's activation call is flushed before the process exits. This
+    removes the "did not unregister from D-Bus before destruction" warning
+    and guarantees the existing window is raised rather than silently
+    ignored. The flock fallback still covers sessions without a bus.
+
+ -- Echo Nano <dev@echo-nano.local>  Wed, 04 Nov 2026 21:05:00 +0800
+
+echo-nano-display (0.8.8-1) unstable; urgency=medium
+
+  * Phase 2-D1: stability and device communication.
+  * Studio is a single-instance application: a second launch raises the
+    existing window through GApplication's D-Bus activation instead of
+    opening another editor, with an flock fallback for sessions without a
+    session bus. The lock dies with the process.
+  * Screen transactions are serialised with a POSIX record lock, so Studio,
+    echodashctl and scripts can never install two screens at once. A late
+    failure only restores the file it installed; a newer active screen is
+    never clobbered.
+  * Fixed the false failure on re-applying an unchanged screen: the daemon
+    now confirms a pending transaction even when the file hash did not
+    change, instead of timing out and rolling the screen back.
+  * New `echodashctl screen info` handshake reports API version, document
+    format, state, hash and the last message; Studio refuses to sync on a
+    protocol mismatch or when the daemon is not running, with the real
+    reason, rather than showing a generic connection error.
+  * Live editing replaces the Apply button: edits update the canvas at once,
+    then save and apply after a 700 ms debounce. One transaction runs at a
+    time; edits made meanwhile coalesce into one follow-up. Status is
+    Connected / Syncing / Synced / Sync Failed / Disconnected, and "Synced"
+    is only ever set from APPLY_RESULT=ok. On failure the edits stay in
+    Studio, the daemon keeps the previous screen, and Problems shows why.
+  * One theme control: the toolbar button flips Studio, the LVGL preview and
+    the panel together and is saved; the separate Device/Studio switches and
+    the sync-theme setting are gone.
+  * Settings is local-only: service/daemon/API diagnostics, a log button and
+    no remote host/user/port/password fields.
+  * Alt+wheel gives a fine canvas zoom step; the zoom stays a preview scale
+    and never changes stored pixel coordinates.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Wed, 04 Nov 2026 20:10:00 +0800
+
+echo-nano-display (0.8.7-2) unstable; urgency=medium
+
+  * Studio now runs on the Echo Nano itself and drives the local device:
+    no SSH host, user, port or password fields, no askpass helper. Settings
+    shows the local echodashctl state and an explicit "Refresh device"
+    action; Apply saves the validated document to /tmp, calls the local
+    `echodashctl screen apply` and reports success only on APPLY_RESULT=ok.
+  * Theme sync and panel on/off now go through the same local CLI.
+  * The preview no longer prints a hard-coded package version.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Wed, 04 Nov 2026 15:40:00 +0800
+
+echo-nano-display (0.8.7-1) unstable; urgency=medium
+
+  * Studio workbench fixes: tri-state Panel control, persisted light-theme
+    startup, theme-aware LVGL page background shared with the daemon, a
+    fixed-width Settings form with inline connection feedback, and an
+    explanatory tooltip on the disabled Apply button.
+  * Legacy .layout import raises battery cards to the v2 minimum height and
+    reports the change instead of importing a clipped card.
+  * Ship screens/dashboard.screen and include screens/ and docs/ in source
+    synchronisation and manifests.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Wed, 04 Nov 2026 14:16:00 +0800
+
+echo-nano-display (0.8.6-1) unstable; urgency=medium
+
+  * Rebuild Dashboard, add Settings/Apps/System pages with grouped information,
+    bottom navigation, module/app separation and explicit data states.
+  * Keep `select`/`on` in the LVGL renderer; add `module NAME`; retain the old
+    template dashboard as `page classic`.
+  * Throttle page redraws (Dashboard 3 Hz, info pages 2-2.5 Hz, IMU 4 Hz) and
+    count TE telemetry by drained edges.
+  * New GTK4 Studio: shared LVGL preview, Pages/Widgets/Components/Device Pages,
+    dynamic inspector, drag/resize, undo/redo, page management, atomic saves
+    with .pre-studio backups, Console/Problems/Resources and shortcuts.
+  * NV3007 init, SPI path and the TE state machine are unchanged.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Wed, 04 Nov 2026 00:30:00 +0800
+
+echo-nano-display (0.8.5-2) unstable; urgency=medium
+
+  * Reduce UI redraw cost: skip unchanged label colors/fonts/bars, throttle
+    Dashboard (3 Hz), Settings/Apps (2 Hz), System (2.5 Hz) and keep IMU at
+    4 Hz; remove full-screen invalidations from info pages.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Tue, 03 Nov 2026 23:55:00 +0800
+
+echo-nano-display (0.8.5-1) unstable; urgency=medium
+
+  * Rebuild Dashboard, Settings, Apps and System Info on the Phase 2-C design
+    system; Dashboard now prioritises power, system load, attitude and module
+    data with explicit invalid/stale/error states.
+  * Add the root navigation bar and the Apps/System pages; Modules with a
+    ui_page become Apps and all modules are listed separately.
+  * Add `echodashctl module NAME`; `select` and `on` no longer switch to the
+    legacy renderer. The old template dashboard is available as `page classic`.
+  * Throttle the IMU page to 4 Hz updates to reduce redraw cost.
+  * NV3007 init, SPI path, TE state machine and IMU provider are unchanged.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Tue, 03 Nov 2026 23:30:00 +0800
+
+echo-nano-display (0.8.4-1) unstable; urgency=medium
+
+  * Add the LVGL design system: semantic dark/light tokens, reusable
+    card/label/metric/status/bar/row/divider/horizon components.
+  * Add a page runtime with lazy page creation, theme rebuilds and bounded
+    memory; pages: dashboard, IMU, font comparison.
+  * New IMU instrument page driven only by the provider snapshot, with LIVE /
+    STALE / OFFLINE / ERROR states and relative-yaw labelling.
+  * Typography: unscii-16 pixel data font plus Montserrat 28/16/14/12; no
+    runtime scaling. Add `echodashctl page dashboard|imu|font`.
+  * NV3007 init, SPI path and TE state machine are unchanged.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Tue, 03 Nov 2026 22:00:00 +0800
+
+echo-nano-display (0.8.3-1) unstable; urgency=medium
+
+  * Add core Provider and Module registries with per-item failure isolation
+    and dependency ordering.
+  * Move MPU6500 ownership into an IMU provider: 100 Hz sampling, IMU lock,
+    calibration loading, reconnect after repeated read failures, and
+    observability counters in imu.state.
+  * The existing dashboard snapshot and LVGL page are unchanged; TE, NV3007
+    init and the single SPI writer are untouched.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Tue, 03 Nov 2026 21:00:00 +0800
+
+echo-nano-display (0.8.2-2) unstable; urgency=medium
+
+  * Report the true TE period from GPIO event timestamps (mean/min/max) in
+    te.state, and log TE sync activation when the first edge batch is drained.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Tue, 03 Nov 2026 20:20:00 +0800
+
+echo-nano-display (0.8.2-1) unstable; urgency=medium
+
+  * Fix NV3007 TE output: TECTRL1 (0x44) now uses sts=0. The vendor example's
+    sts=16 produced no periodic TE pulses on this panel; sts=0 gives a TE edge
+    at ~58.5 Hz (mean gap 8.56 ms, max 17 ms), verified with tests/te_probe.
+  * Track TE as active/degraded instead of disabling it permanently; probe
+    every 30 refreshes and recover automatically. Report state in te.state.
+  * Add `echodashctl te` and the standalone TE diagnostic. The 40 ms timeout
+    remains the fallback for a degraded TE line.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Tue, 03 Nov 2026 20:30:00 +0800
+
+echo-nano-display (0.8.1-1) unstable; urgency=medium
+
+  * Make LVGL the default renderer with one-time config migration.
+  * Load MPU6500 calibration in the daemon and add echodashctl imu commands.
+  * Show calibration, freshness and relative-yaw state on the IMU card.
+  * Keep the runtime renderer marker as `lvgl` after a legacy round-trip and
+    migrate the old power layout without overwriting user edits.
+  * Add deploy/sync/verify scripts for reproducible builds and installs.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Tue, 03 Nov 2026 14:00:00 +0800
+
+echo-nano-display (0.8.0-1) unstable; urgency=medium
+
+  * Add userspace MPU6500 driver and LVGL dashboard with decoupled sampling.
+  * Grant the dashboard service group access to the IMU I2C bus.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Sun, 02 Nov 2026 18:00:00 +0800
+
+echo-nano-display (0.7.1-1) unstable; urgency=medium
+
+  * Show BQ27220 categorical health alongside estimated state of health.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Sun, 01 Nov 2026 12:20:00 -0800
+
+echo-nano-display (0.7.0-1) unstable; urgency=medium
+
+  * Fix rotation artifacts in software and add BQ27220 metrics and input-source status.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Sun, 01 Nov 2026 12:10:00 -0800
+
+echo-nano-display (0.6.0-1) unstable; urgency=medium
+
+  * Use full 180-degree rotation, black/white neutral fills, and synchronized Studio/display theme.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Sun, 01 Nov 2026 11:30:00 -0800
+
+echo-nano-display (0.5.0-1) unstable; urgency=medium
+
+  * Refine dashboard colors and widgets; add NV3007 vertical flip control.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Sun, 01 Nov 2026 10:00:00 -0800
+
+echo-nano-display (0.4.1-1) unstable; urgency=medium
+
+  * Update the systemd service label for the 2.79-inch NV3007 panel.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Sun, 01 Nov 2026 06:45:00 -0800
+
+echo-nano-display (0.4.0-1) unstable; urgency=medium
+
+  * Port the display to the verified NV3007 142x428 panel and vendor init list.
+  * Apply the 12-column GRAM offset and update Studio/default layouts.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Sun, 01 Nov 2026 06:41:00 -0800
+
+echo-nano-display (0.3.3-1) unstable; urgency=medium
+
+  * Match the vendor ST7789P3 RGB565 initialization value.
+  * Keep SPI chip select asserted across split framebuffer transfers.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Sun, 01 Nov 2026 12:00:00 +0000
+
+echo-nano-display (0.3.2-1) unstable; urgency=medium
+
+  * Clarify observed TE startup edge versus absent periodic edges on target.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Sat, 31 Oct 2026 18:00:00 +0000
+
+echo-nano-display (0.3.1-1) unstable; urgency=medium
+
+  * Split panel frames into kernel-sized SPI messages to prevent EMSGSIZE.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Sat, 31 Oct 2026 17:40:00 +0000
+
+echo-nano-display (0.3.0-1) unstable; urgency=medium
+
+  * Add dark/light screen and Studio themes plus an RGB panel test pattern.
+  * Log display transfer failures and successful first-frame delivery.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Sat, 31 Oct 2026 17:20:00 +0000
+
+echo-nano-display (0.2.0-1) unstable; urgency=medium
+
+  * Add GTK4 visual template editor, explicit GPIO mappings, and ST7789P3 TE sync.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Sat, 31 Oct 2026 17:00:00 +0000
+
+echo-nano-display (0.1.0-1) unstable; urgency=medium
+  * Initial arm64 release for the Echo Nano 2.25 inch SPI display.
+
+ -- Echo Nano Project <local@echo-nano.invalid>  Sat, 31 Oct 2026 12:00:00 -0700

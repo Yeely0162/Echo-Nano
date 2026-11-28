@@ -1,0 +1,28 @@
+[Unit]
+Description=Echo Nano 2.79 inch NV3007 SPI display dashboard
+Documentation=file:/usr/share/doc/echo-nano-display/README
+After=local-fs.target
+ConditionPathExists=/var/lib/echo-nano/config.conf
+ConditionPathExistsGlob=/dev/spidev*
+
+[Service]
+Type=simple
+User=echonano
+Group=echonano
+SupplementaryGroups=echo-nano-display
+ExecStart=/usr/bin/echodashd daemon
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadOnlyPaths=/sys /proc
+ReadWritePaths=/var/lib/echo-nano
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

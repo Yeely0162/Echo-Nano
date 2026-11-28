@@ -1,0 +1,4 @@
+module:weather 4 48 134 96
+clock 4 156 134 58
+cpu 4 228 64 72
+ram 74 228 64 72

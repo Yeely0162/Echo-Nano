@@ -1,0 +1,8 @@
+/build/
+/build-asan/
+/Driver/imu/build/
+/Driver/imu/build-asan/
+/Driver/imu/build-aarch64/
+/*.deb
+/artifacts/
+*.ppm

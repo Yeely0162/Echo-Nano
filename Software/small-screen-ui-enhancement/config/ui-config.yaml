@@ -1,0 +1,80 @@
+# ============================================================================
+# Small Screen UI Enhancement - central configuration
+# ============================================================================
+# 所有可调参数都在本文件里；脚本和桌面扩展都只读取这一份配置。
+# 修改后重新执行 ./enable.sh 即可生效（不会叠加第二份配置）。
+#
+# 说明：本包工作在 GNOME Shell 用户级扩展层，不修改内核 / GPU / DSI /
+# Xorg / Wayland / Mutter 全局缩放。
+# ============================================================================
+
+ui:
+  # 主开关。false 时 enable.sh 拒绝启用（等价于停用）。
+  enabled: true
+
+display:
+  # 永不修改系统缩放。true 表示沿用 Mutter 当前的显示器缩放。
+  respect_system_scale: true
+  # auto  = 以启用时的系统缩放为基线并保证不被本包改动
+  # 数字  = 额外要求当前缩放等于该值（只校验，不设置）
+  system_scale: auto
+
+launcher:
+  # 应用菜单网格：4 列 x 2 行 = 8 个/页（用户指定，大图标、易点按）。
+  # 在 621x358 逻辑像素网格区、175% 缩放下，单元格约 148x170，
+  # 方形图标约 64px（受 max_icon_size 限制），其余应用自动分页。
+  # 详见 docs/ENVIRONMENT-AUDIT.md。
+  columns: 4
+  rows: 2
+  apps_per_page: 8
+
+  # 启用图标尺寸计算（按网格单元尺寸等比计算，不写死像素）。
+  icon_scaling: true
+  # 图标占可用单元格边长的比例（0.5 - 1.0）。越小留白越多。
+  icon_ratio: 0.95
+  # 保持正方形比例（宽高取同一个值）。
+  preserve_aspect_ratio: true
+
+  # 把 Chrome 放到应用菜单第一页第一个（通过 app-picker-layout，官方机制）。
+  # 注意：GNOME 不会在应用菜单里显示已收藏(favorites)的应用；若 Chrome 被
+  # 收藏，它会出现在 Dash 而不是网格里。脚本会在状态中提示。
+  chrome_on_first_page: true
+  chrome_app_id: google-chrome.desktop
+
+  # 标签最多行数（1 = 单行，过长省略，悬停可看全名）。
+  label_max_lines: 1
+
+  # 紧凑间距参数（逻辑像素；只在 appearance.compact_spacing=true 时生效）
+  page_padding: 6          # 网格页内边距
+  tile_padding: 2          # 每个应用格内边距
+  column_spacing: 6        # 列间距
+  row_spacing: 6           # 行间距
+  min_icon_size: 16        # 图标尺寸下限，防止极端布局算得过小
+  max_icon_size: 64        # 图标尺寸上限（用户要求约 64px）
+
+keyboard:
+  # 修复竖屏下屏幕键盘只分配 monitor.height/4 导致底行被裁掉的问题。
+  fit_available_height: true
+  prevent_bottom_clipping: true
+  # 不缩小按键，保持可点按尺寸。
+  preserve_touch_targets: true
+  # 键盘最多占用屏幕高度的比例（0.30 - 0.75）。
+  max_height_fraction: 0.60
+
+appearance:
+  # 保持深色主题。本包只做校验/提示，不修改系统主题。
+  # 取值: dark | light | follow
+  theme: dark
+  # 紧凑统一的应用网格间距（用作用域样式表实现，不改主题文件）。
+  compact_spacing: true
+  # 名称按比例显示（单行省略，不无故多行撑高）。
+  proportional_labels: true
+
+safety:
+  # 启用前备份 dconf 状态（enabled-extensions / app-picker-layout /
+  # favorite-apps / text-scaling-factor / display scale）。
+  backup_before_apply: true
+  # 应用后校验失败自动回滚。
+  auto_rollback_on_failure: true
+  # 绝对禁止：本包不允许修改全局缩放。为 false 时脚本拒绝运行。
+  modify_global_scale: false

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Echo Nano Studio
+Comment=Design and control dashboards for the Echo Nano SPI display
+Exec=echonano-studio
+Icon=video-display
+Terminal=false
+Type=Application
+Categories=Utility;Settings;

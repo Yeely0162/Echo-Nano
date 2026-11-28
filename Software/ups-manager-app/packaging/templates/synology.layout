@@ -1,0 +1,4 @@
+module:synology 4 48 134 96
+cpu 4 156 64 72
+ram 74 156 64 72
+battery 4 240 134 60
