@@ -1,14 +1,14 @@
 # Echo-Nano
 
-Echo Nano 小型计算机的硬件资料与软件工程集合。
+Echo Nano 小电脑
 
 ## 硬件平台
 
 | 项目 | 规格 |
 |---|---|
 | 主控 | Orange Pi Zero 3W（Debian 13 Trixie，Linux 6.6.98-sun60iw2） |
-| 主屏 | 2.79" NV3007 SPI 屏，可见 142×428（控制器 GRAM 168×428，X 偏移 12） |
-| 副屏 | LG Wing 小屏，3.92" DSI 1080×1240 |
+| 主屏 | LG Wing 小屏，3.92" DSI 1080×1240 |
+| 副屏 | 2.79" NV3007 SPI 屏，可见 142×428（控制器 GRAM 168×428，X 偏移 12） |
 | UPS 子板 | BQ25895 充电、BQ27220 电量计、TPS61022 升压、TPS25925 eFuse |
 | 传感器 | MPU6500 六轴 IMU（`/dev/i2c-0`，地址 0x68） |
 
